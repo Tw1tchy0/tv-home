@@ -30,6 +30,8 @@
   var serviceUp = false;
   var powerArmedUntil = 0;
   var toastTimer = null;
+  var lastLaunch = [];   // recent launch attempts, for the diagnostics screen
+  var diagOpen = false;
 
   function toArray(list) {
     var a = [];
@@ -80,7 +82,8 @@
 
   function moveRow(dir) {
     var nr = pos.r + dir;
-    if (nr < 0 || nr >= rows.length) return;
+    if (nr < 0) return showDiag();   // Up from the app row opens diagnostics
+    if (nr >= rows.length) return;
     var x = centerX(rows[pos.r][pos.c]);
     var best = 0, bestD = Infinity;
     for (var i = 0; i < rows[nr].length; i++) {
@@ -110,6 +113,9 @@
 
   function tryLaunch(key, ids, i, errors) {
     get('/launch?id=' + encodeURIComponent(ids[i]), 8000, function (err, r) {
+      lastLaunch.unshift(ids[i] + ' -> ' + (err ? 'no answer: ' + err.message :
+        (r.ok ? 'ok via ' + (r.method || 'launch') : r.error)));
+      if (lastLaunch.length > 6) lastLaunch.length = 6;
       if (!err && r.ok) return;
       errors.push(ids[i] + ': ' + (err ? err.message : (r.error || 'failed')));
       if (i + 1 < ids.length) return tryLaunch(key, ids, i + 1, errors);
@@ -126,6 +132,24 @@
     } else {
       toast('Press Home on the remote and open TizenBrew', 6000);
     }
+  }
+
+  function showDiag() {
+    var out = ['DIAGNOSTICS (press any key to close)', '',
+      'Matched:', '  youtube: ' + (appIds.youtube || []).join(', '),
+      '  hulu: ' + (appIds.hulu || []).join(', '),
+      '  spotify: ' + (appIds.spotify || []).join(', '), '',
+      'Last launches:'];
+    for (var i = 0; i < lastLaunch.length; i++) out.push('  ' + lastLaunch[i]);
+    if (!lastLaunch.length) out.push('  (none yet)');
+    out.push('', 'Apps on this TV (' + allApps.length + '):');
+    for (var j = 0; j < allApps.length; j++) {
+      var a = allApps[j];
+      out.push('  ' + a.name + '  |  ' + a.id + (a.icon ? '  |  ' + a.icon : ''));
+    }
+    document.getElementById('diagText').textContent = out.join('\n');
+    document.getElementById('diag').className = 'show';
+    diagOpen = true;
   }
 
   function showInfo() {
@@ -171,6 +195,12 @@
   }
 
   document.addEventListener('keydown', function (e) {
+    if (diagOpen) {
+      diagOpen = false;
+      document.getElementById('diag').className = '';
+      e.preventDefault();
+      return;
+    }
     switch (e.keyCode) {
       case KEY.LEFT: moveCol(-1); break;
       case KEY.RIGHT: moveCol(1); break;

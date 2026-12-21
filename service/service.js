@@ -55,14 +55,28 @@ function listApps(res) {
 function launch(res, id) {
   if (!hasTizen()) return json(res, 200, { ok: false, error: 'no tizen object in the service' });
   if (!/^[A-Za-z0-9._-]{1,128}$/.test(id)) return json(res, 400, { ok: false, error: 'bad app id' });
+  // Method 1: plain launch. Method 2 (if 1 fails): app control with the default operation,
+  // which some store apps (YouTube's Cobalt builds) answer to when a plain launch does not.
+  function viaAppControl(firstError) {
+    try {
+      var ctl = new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/default', null, null, null, []);
+      tizen.application.launchAppControl(ctl, id, function () {
+        json(res, 200, { ok: true, method: 'appcontrol' });
+      }, function (e) {
+        json(res, 200, { ok: false, error: 'launch: ' + firstError + '; appcontrol: ' + e.name + ': ' + e.message });
+      });
+    } catch (e) {
+      json(res, 200, { ok: false, error: 'launch: ' + firstError + '; appcontrol: ' + String(e.message || e) });
+    }
+  }
   try {
     tizen.application.launch(id, function () {
-      json(res, 200, { ok: true });
+      json(res, 200, { ok: true, method: 'launch' });
     }, function (e) {
-      json(res, 200, { ok: false, error: e.name + ': ' + e.message });
+      viaAppControl(e.name + ': ' + e.message);
     });
   } catch (e) {
-    json(res, 200, { ok: false, error: String(e.message || e) });
+    viaAppControl(String(e.message || e));
   }
 }
 

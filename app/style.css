@@ -110,3 +110,26 @@ html, body {
   transition: opacity 0.2s;
 }
 #toast.show { opacity: 1; }
+
+#diag {
+  display: none;
+  position: absolute;
+  top: 40px;
+  left: 60px;
+  right: 60px;
+  bottom: 40px;
+  background: #0B0B0B;
+  border: 2px solid #3A3833;
+  border-radius: 20px;
+  padding: 30px 40px;
+  overflow: hidden;
+}
+#diag.show { display: block; }
+#diagText {
+  margin: 0;
+  font-family: "DejaVu Sans Mono", monospace;
+  font-size: 22px;
+  line-height: 30px;
+  color: #D8D3CB;
+  white-space: pre-wrap;
+}
