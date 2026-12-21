@@ -10,6 +10,9 @@
   // Known IDs tried after the ones found in the TV's app list (Samsung store builds).
   var KNOWN = { youtube: ['9Ur5IzDKqV.TizenYouTube'] };
   var NAMES = { youtube: 'YouTube', hulu: 'Hulu', spotify: 'Spotify' };
+  // Apps the TV accepts a launch for but never brings to the front (YouTube's Cobalt build on
+  // 2017 TVs). These open through Home Assistant's Samsung integration instead.
+  var VIA_HA = { youtube: 'youtube' };
 
   var NOT_REAL = /(^org\.tizen\.)|cobalt-launcher|launcher$/i;
 
@@ -106,6 +109,7 @@
   function openApp(key) {
     var ids = appIds[key] || [];
     if (!serviceUp) return toast('Still starting, try again in a moment');
+    if (VIA_HA[key]) return homeAssistant(VIA_HA[key], 'Opening ' + NAMES[key]);
     if (!ids.length) return toast(NAMES[key] + ' is not installed');
     toast('Opening ' + NAMES[key] + ' (' + ids[0] + ')', 6000);
     tryLaunch(key, ids, 0, []);
@@ -251,7 +255,7 @@
         if (real.indexOf(known[k]) === -1) real.push(known[k]);
       }
       appIds[key] = real.concat(helpers);
-      if (found[0].icon && rank(found[0]) === 0) {
+      if (found[0].icon && rank(found[0]) === 0 && !VIA_HA[key]) {
         iconEl.style.backgroundImage = 'url("' + SERVICE + '/icon?path=' +
           encodeURIComponent(found[0].icon) + '")';
       } else {

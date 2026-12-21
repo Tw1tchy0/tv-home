@@ -1,4 +1,4 @@
-# Home Assistant automation for the TV Home launcher (Aviv bedroom Samsung, 10.0.20.32).
+# Home Assistant automation for the TV Home launcher (v1.4: adds the YouTube action) (Aviv bedroom Samsung, 10.0.20.32).
 # Add it in Settings > Automations & scenes > Create automation > three dots > Edit in YAML.
 #
 # The launcher's helper service POSTs {"action": "..."} to this webhook. The webhook only
@@ -43,6 +43,14 @@ actions:
               entity_id: remote.aviv_bedroom_tv
             data:
               command: KEY_MENU
+      - conditions: "{{ trigger.json.action == 'youtube' }}"
+        sequence:
+          - action: media_player.play_media
+            target:
+              entity_id: media_player.aviv_bedroom_tv
+            data:
+              media_content_type: app
+              media_content_id: "111299001912"
       - conditions: "{{ trigger.json.action == 'power' }}"
         sequence:
           - action: media_player.turn_off

@@ -7,7 +7,7 @@
 //   GET /apps              -> {apps: [{id, name, icon}]}
 //   GET /launch?id=APP_ID  -> {ok, error}
 //   GET /icon?path=PATH    -> an app icon file from the TV
-//   GET /ha?action=NAME    -> asks Home Assistant to do NAME (hdmi1, hdmi2, tv, settings, power)
+//   GET /ha?action=NAME    -> asks Home Assistant to do NAME (hdmi1, hdmi2, tv, settings, power, youtube)
 var http = require('http');
 var url = require('url');
 var fs = require('fs');
@@ -19,7 +19,7 @@ var PORT = 8094;
 var HA_HOST = '10.0.30.50';
 var HA_PORT = 80;
 var HA_WEBHOOK = 'aviv_tv_home_53c6375dcec2c37313127d84';
-var HA_ACTIONS = { hdmi1: 1, hdmi2: 1, tv: 1, settings: 1, power: 1 };
+var HA_ACTIONS = { hdmi1: 1, hdmi2: 1, tv: 1, settings: 1, power: 1, youtube: 1 };
 
 function json(res, status, body) {
   res.writeHead(status, {
