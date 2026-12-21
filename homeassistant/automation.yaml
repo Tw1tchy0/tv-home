@@ -1,0 +1,50 @@
+# Home Assistant automation for the TV Home launcher (Aviv bedroom Samsung, 10.0.20.32).
+# Add it in Settings > Automations & scenes > Create automation > three dots > Edit in YAML.
+#
+# The launcher's helper service POSTs {"action": "..."} to this webhook. The webhook only
+# accepts requests from the local network, and UniFi only lets the TV reach Home Assistant
+# on TCP 80. The TV itself is controlled through the Samsung Smart TV integration.
+alias: Aviv TV Home launcher actions
+description: Input, settings and power buttons on the TV Home launcher (Tw1tchy0/tv-home)
+mode: queued
+triggers:
+  - trigger: webhook
+    webhook_id: aviv_tv_home_53c6375dcec2c37313127d84
+    allowed_methods:
+      - POST
+    local_only: true
+actions:
+  - choose:
+      - conditions: "{{ trigger.json.action == 'hdmi1' }}"
+        sequence:
+          - action: remote.send_command
+            target:
+              entity_id: remote.aviv_bedroom_tv
+            data:
+              command: KEY_HDMI1
+      - conditions: "{{ trigger.json.action == 'hdmi2' }}"
+        sequence:
+          - action: remote.send_command
+            target:
+              entity_id: remote.aviv_bedroom_tv
+            data:
+              command: KEY_HDMI2
+      - conditions: "{{ trigger.json.action == 'tv' }}"
+        sequence:
+          - action: remote.send_command
+            target:
+              entity_id: remote.aviv_bedroom_tv
+            data:
+              command: KEY_TV
+      - conditions: "{{ trigger.json.action == 'settings' }}"
+        sequence:
+          - action: remote.send_command
+            target:
+              entity_id: remote.aviv_bedroom_tv
+            data:
+              command: KEY_MENU
+      - conditions: "{{ trigger.json.action == 'power' }}"
+        sequence:
+          - action: media_player.turn_off
+            target:
+              entity_id: media_player.aviv_bedroom_tv
