@@ -4,7 +4,10 @@
   'use strict';
 
   var SERVICE = 'http://127.0.0.1:8094';
-  var KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, EXIT: 10182 };
+  var KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, EXIT: 10182, INFO: 457 };
+
+  // System helper entries that share an app's name but are not the app itself.
+  var NOT_REAL = /(^org\.tizen\.)|cobalt-launcher|launcher$/i;
 
   // How to recognise each app in the TV's app list (by its display name).
   var MATCH = {
@@ -18,7 +21,8 @@
     toArray(document.querySelectorAll('#controls .tile'))
   ];
   var pos = { r: 0, c: 0 };
-  var appIds = {};
+  var appIds = {};   // key -> [candidate app ids, best first]
+  var allApps = [];
   var serviceUp = false;
   var powerArmedUntil = 0;
   var toastTimer = null;
@@ -93,12 +97,24 @@
 
   // ---------- actions ----------
   function openApp(key) {
-    var id = appIds[key];
+    var ids = appIds[key];
     if (!serviceUp) return toast('Still starting, try again in a moment');
-    if (!id) return toast('That app is not installed');
-    get('/launch?id=' + encodeURIComponent(id), 8000, function (err, r) {
-      if (err || !r.ok) toast('Could not open the app' + (r && r.error ? ': ' + r.error : ''), 4000);
+    if (!ids || !ids.length) return toast('That app is not installed');
+    tryLaunch(ids, 0);
+  }
+
+  function tryLaunch(ids, i) {
+    get('/launch?id=' + encodeURIComponent(ids[i]), 8000, function (err, r) {
+      if (!err && r.ok) return;
+      if (i + 1 < ids.length) return tryLaunch(ids, i + 1);
+      toast('Could not open the app' + (r && r.error ? ': ' + r.error : ''), 5000);
     });
+  }
+
+  function showInfo() {
+    var lines = [];
+    for (var k in appIds) lines.push(k + ': ' + (appIds[k].join(', ') || 'none'));
+    toast(lines.join('   |   ') || 'No apps read yet', 12000);
   }
 
   function homeAssistant(action, label) {
@@ -144,29 +160,41 @@
       case KEY.DOWN: moveRow(1); break;
       case KEY.ENTER: select(); break;
       case KEY.BACK: break; // stay on the home screen
+      case KEY.INFO: showInfo(); break;
       default: return;
     }
     e.preventDefault();
   });
 
   // ---------- apps ----------
+  function rank(a) {
+    // Lower is better: real store apps first, system helper entries last.
+    var r = 0;
+    if (NOT_REAL.test(a.id)) r += 10;
+    if (!a.icon || /\/usr\/share\/|default/i.test(a.icon)) r += 1;
+    return r;
+  }
+
   function applyApps(list) {
+    allApps = list;
     var tiles = rows[0];
     for (var t = 0; t < tiles.length; t++) {
       var key = tiles[t].getAttribute('data-app');
-      var found = null;
+      var found = [];
       for (var i = 0; i < list.length; i++) {
-        if (MATCH[key](list[i].name)) { found = list[i]; break; }
+        if (MATCH[key](list[i].name)) found.push(list[i]);
       }
+      found.sort(function (a, b) { return rank(a) - rank(b); });
       var iconEl = tiles[t].querySelector('.icon');
-      if (!found) {
+      if (!found.length) {
         tiles[t].className += ' missing noicon';
         continue;
       }
-      appIds[key] = found.id;
-      if (found.icon) {
+      appIds[key] = [];
+      for (var j = 0; j < found.length; j++) appIds[key].push(found[j].id);
+      if (found[0].icon && rank(found[0]) === 0) {
         iconEl.style.backgroundImage = 'url("' + SERVICE + '/icon?path=' +
-          encodeURIComponent(found.icon) + '")';
+          encodeURIComponent(found[0].icon) + '")';
       } else {
         tiles[t].className += ' noicon';
       }
