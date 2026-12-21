@@ -2,7 +2,7 @@
 // `tizen` object that the page itself does not get. ES5 only (the TV's Node is very old)
 // and Node built-in modules only.
 //
-// Listens on 127.0.0.1 only, so nothing else on the network can reach it.
+// Listens on 127.0.0.1 only (port 8100 + minor version), so nothing else on the network can reach it.
 //   GET /ping              -> {ok, tizen}
 //   GET /apps              -> {apps: [{id, name, icon}]}
 //   GET /launch?id=APP_ID  -> {ok, error}
@@ -12,8 +12,10 @@ var http = require('http');
 var url = require('url');
 var fs = require('fs');
 
-var PORT = 8094;
-var VERSION = '1.6.0';
+// Each version listens on its own port (8100 + minor version) so an older copy that TizenBrew
+// keeps running can never answer for a newer page.
+var VERSION = '1.7.0';
+var PORT = 8107;
 
 // Home Assistant webhook. Local-network only in Home Assistant; the TV may reach
 // Home Assistant on TCP 80 only (UniFi policy "Aviv TV to HA webhooks").

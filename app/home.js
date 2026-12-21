@@ -3,8 +3,8 @@
 (function () {
   'use strict';
 
-  var SERVICE = 'http://127.0.0.1:8094';
-  var VERSION = '1.6.0';
+  var VERSION = '1.7.0';
+  var SERVICE = 'http://127.0.0.1:8107';   // must match service/service.js PORT
   // Official store icon (Samsung's app store image server). Cropped to the play button in CSS.
   var STORE_ICON = {
     youtube: 'https://d1oxlq5h9kq8q5.cloudfront.net/tvstore/contents/111299001912/icon_198x198_20170921013733000.png'
@@ -38,6 +38,7 @@
   var serviceUp = false;
   var powerArmedUntil = 0;
   var toastTimer = null;
+  var helperVersion = '?';
   var lastLaunch = [];   // recent launch attempts, for the diagnostics screen
   var diagOpen = false;
 
@@ -145,6 +146,7 @@
 
   function showDiag() {
     var out = ['DIAGNOSTICS (press any key to close)', '',
+      'Page ' + VERSION + ', helper ' + helperVersion + ' on ' + SERVICE, '',
       'Matched:', '  youtube: ' + (appIds.youtube || []).join(', '),
       '  hulu: ' + (appIds.hulu || []).join(', '),
       '  spotify: ' + (appIds.spotify || []).join(', '), '',
@@ -288,6 +290,7 @@
       }
       serviceUp = true;
       get('/ping', 2000, function (e2, p) {
+        if (!e2 && p) helperVersion = p.version || 'unknown';
         if (!e2 && p && p.version !== VERSION) {
           toast('An older helper is still running (' + (p.version || 'before 1.5') + '). Unplug the TV for 30 seconds to finish updating.', 20000);
         }
