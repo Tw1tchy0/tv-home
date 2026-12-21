@@ -13,7 +13,7 @@ var url = require('url');
 var fs = require('fs');
 
 var PORT = 8094;
-var VERSION = '1.5.0';
+var VERSION = '1.6.0';
 
 // Home Assistant webhook. Local-network only in Home Assistant; the TV may reach
 // Home Assistant on TCP 80 only (UniFi policy "Aviv TV to HA webhooks").
@@ -138,5 +138,27 @@ var server = http.createServer(function (req, res) {
     json(res, 500, { error: String(e.message || e) });
   }
 });
-server.on('error', function () { /* port already in use: an earlier copy is still running */ });
-server.listen(PORT, '127.0.0.1');
+// TizenBrew runs every module service inside one long-lived Node process, and a new module
+// version starts a new copy of this file next to the old one. `process` is shared between them,
+// so the newest copy closes the previous copy's server and takes over the port.
+var tries = 0;
+function listen() {
+  server.listen(PORT, '127.0.0.1');
+}
+server.on('listening', function () {
+  process.__tvHomeServer = server;
+  process.__tvHomeVersion = VERSION;
+});
+server.on('error', function (e) {
+  // Port still held (an older copy that predates the takeover code). Keep retrying quietly.
+  if (e && e.code === 'EADDRINUSE' && tries++ < 120) setTimeout(listen, 1000);
+});
+var previous = process.__tvHomeServer;
+if (previous && previous !== server) {
+  try {
+    previous.close();
+  } catch (e) { /* already closed */ }
+  setTimeout(listen, 300);
+} else {
+  listen();
+}

@@ -4,7 +4,7 @@
   'use strict';
 
   var SERVICE = 'http://127.0.0.1:8094';
-  var VERSION = '1.5.0';
+  var VERSION = '1.6.0';
   // Official store icon (Samsung's app store image server). Cropped to the play button in CSS.
   var STORE_ICON = {
     youtube: 'https://d1oxlq5h9kq8q5.cloudfront.net/tvstore/contents/111299001912/icon_198x198_20170921013733000.png'
@@ -289,7 +289,7 @@
       serviceUp = true;
       get('/ping', 2000, function (e2, p) {
         if (!e2 && p && p.version !== VERSION) {
-          toast('Update installed. Restart the TV (hold power) to finish updating.', 15000);
+          toast('An older helper is still running (' + (p.version || 'before 1.5') + '). Unplug the TV for 30 seconds to finish updating.', 20000);
         }
       });
       get('/apps', 8000, function (err2, r) {
