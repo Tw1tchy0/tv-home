@@ -3,7 +3,7 @@
 A minimal black home screen for a 2017 Samsung TV (UN55MU800D, Tizen 3.0, firmware 1410.1),
 run as a [TizenBrew](https://github.com/reisxd/TizenBrew) app module.
 
-- Four app tiles: **Netflix, YouTube, Hulu, Spotify** (opened through the TV's own app launcher).
+- Four app tiles: **YouTube, Netflix, Hulu, Spotify** (opened through the TV's own app launcher).
 - Control row: **HDMI 1, HDMI 2, TV, Settings, Power** (sent through Home Assistant, because
   the TV refuses remote key presses from its own apps).
 - Remote: arrows to move, OK to open. Back does nothing on this screen. Power needs OK twice.
