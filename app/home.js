@@ -7,11 +7,15 @@
   var KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, EXIT: 10182, INFO: 457 };
 
   // System helper entries that share an app's name but are not the app itself.
+  // Known IDs tried after the ones found in the TV's app list (Samsung store builds).
+  var KNOWN = { youtube: ['9Ur5IzDKqV.TizenYouTube'] };
+  var NAMES = { youtube: 'YouTube', hulu: 'Hulu', spotify: 'Spotify' };
+
   var NOT_REAL = /(^org\.tizen\.)|cobalt-launcher|launcher$/i;
 
   // How to recognise each app in the TV's app list (by its display name).
   var MATCH = {
-    youtube: function (n) { return /^youtube$/i.test(n); },
+    youtube: function (n) { return /youtube/i.test(n) && !/(tv|kids|music|studio)/i.test(n); },
     hulu: function (n) { return /^hulu/i.test(n); },
     spotify: function (n) { return /spotify/i.test(n); }
   };
@@ -97,18 +101,31 @@
 
   // ---------- actions ----------
   function openApp(key) {
-    var ids = appIds[key];
+    var ids = appIds[key] || [];
     if (!serviceUp) return toast('Still starting, try again in a moment');
-    if (!ids || !ids.length) return toast('That app is not installed');
-    tryLaunch(ids, 0);
+    if (!ids.length) return toast(NAMES[key] + ' is not installed');
+    toast('Opening ' + NAMES[key] + ' (' + ids[0] + ')', 6000);
+    tryLaunch(key, ids, 0, []);
   }
 
-  function tryLaunch(ids, i) {
+  function tryLaunch(key, ids, i, errors) {
     get('/launch?id=' + encodeURIComponent(ids[i]), 8000, function (err, r) {
       if (!err && r.ok) return;
-      if (i + 1 < ids.length) return tryLaunch(ids, i + 1);
-      toast('Could not open the app' + (r && r.error ? ': ' + r.error : ''), 5000);
+      errors.push(ids[i] + ': ' + (err ? err.message : (r.error || 'failed')));
+      if (i + 1 < ids.length) return tryLaunch(key, ids, i + 1, errors);
+      toast('Could not open ' + NAMES[key] + '. Tried ' + errors.join('  /  '), 15000);
     });
+  }
+
+  function backToTizenBrew() {
+    if (window.history.length > 1) {
+      window.history.back();
+      setTimeout(function () {
+        toast('If this stays, press Home on the remote and open TizenBrew', 6000);
+      }, 2500);
+    } else {
+      toast('Press Home on the remote and open TizenBrew', 6000);
+    }
   }
 
   function showInfo() {
@@ -133,6 +150,7 @@
     var app = el.getAttribute('data-app');
     var ha = el.getAttribute('data-ha');
     if (app) return openApp(app);
+    if (el.getAttribute('data-nav') === 'tizenbrew') return backToTizenBrew();
     if (ha === 'power') {
       var now = Date.now();
       if (now < powerArmedUntil) {
@@ -187,11 +205,22 @@
       found.sort(function (a, b) { return rank(a) - rank(b); });
       var iconEl = tiles[t].querySelector('.icon');
       if (!found.length) {
-        tiles[t].className += ' missing noicon';
+        appIds[key] = (KNOWN[key] || []).slice(0);
+        tiles[t].className += appIds[key].length ? ' noicon' : ' missing noicon';
         continue;
       }
       appIds[key] = [];
       for (var j = 0; j < found.length; j++) appIds[key].push(found[j].id);
+      // Order: real apps from the list, then known store IDs, then system helper entries.
+      var real = [], helpers = [];
+      for (var h = 0; h < appIds[key].length; h++) {
+        (NOT_REAL.test(appIds[key][h]) ? helpers : real).push(appIds[key][h]);
+      }
+      var known = KNOWN[key] || [];
+      for (var k = 0; k < known.length; k++) {
+        if (real.indexOf(known[k]) === -1) real.push(known[k]);
+      }
+      appIds[key] = real.concat(helpers);
       if (found[0].icon && rank(found[0]) === 0) {
         iconEl.style.backgroundImage = 'url("' + SERVICE + '/icon?path=' +
           encodeURIComponent(found[0].icon) + '")';
