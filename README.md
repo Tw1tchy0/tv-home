@@ -19,7 +19,7 @@ run as a [TizenBrew](https://github.com/reisxd/TizenBrew) app module.
 | Part | File | Runs where |
 |---|---|---|
 | Page | `app/index.html`, `app/style.css`, `app/home.js` | TizenBrew's browser on the TV (ES5, Chromium ~47) |
-| Helper | `service/service.js` | TizenBrew's Node sandbox on the TV, `127.0.0.1:8109` only (port is 8100 + minor version) |
+| Helper | `service/service.js` | TizenBrew's Node sandbox on the TV, `127.0.0.1:8110` only (port is 8100 + minor version) |
 | Webhook | `homeassistant/automation.yaml` | Home Assistant (10.0.30.50) |
 
 The page asks the helper to list apps and open them (`tizen.application`, which only the

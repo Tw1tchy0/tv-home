@@ -3,8 +3,8 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.9.0';
-  var SERVICE = 'http://127.0.0.1:8109';   // must match service/service.js PORT
+  var VERSION = '1.10.0';
+  var SERVICE = 'http://127.0.0.1:8110';   // must match service/service.js PORT
   // Official store icon (Samsung's app store image server). Cropped to the play button in CSS.
   var STORE_ICON = {
     youtube: 'https://d1oxlq5h9kq8q5.cloudfront.net/tvstore/contents/111299001912/icon_198x198_20170921013733000.png'
