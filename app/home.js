@@ -3,8 +3,8 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.8.0';
-  var SERVICE = 'http://127.0.0.1:8108';   // must match service/service.js PORT
+  var VERSION = '1.9.0';
+  var SERVICE = 'http://127.0.0.1:8109';   // must match service/service.js PORT
   // Official store icon (Samsung's app store image server). Cropped to the play button in CSS.
   var STORE_ICON = {
     youtube: 'https://d1oxlq5h9kq8q5.cloudfront.net/tvstore/contents/111299001912/icon_198x198_20170921013733000.png'
@@ -17,7 +17,7 @@
   var NAMES = { youtube: 'YouTube', hulu: 'Hulu', spotify: 'Spotify' };
   // Apps the TV accepts a launch for but never brings to the front (YouTube's Cobalt build on
   // 2017 TVs). These open through Home Assistant's Samsung integration instead.
-  // TEST build: YouTube opens through the TV's own remote-control service, no Home Assistant.
+  // YouTube opens through the TV's own remote-control service (no Home Assistant needed).
   var VIA_LOCAL = { youtube: '111299001912' };
 
   var NOT_REAL = /(^org\.tizen\.)|cobalt-launcher|launcher$/i;
@@ -40,8 +40,17 @@
   var powerArmedUntil = 0;
   var toastTimer = null;
   var helperVersion = '?';
+  var helperLog = [];
   var lastLaunch = [];   // recent launch attempts, for the diagnostics screen
   var diagOpen = false;
+  // Auto-return: when an app opened from here is closed with Back, come back to this screen.
+  // Turned off or on from the diagnostics screen (Up, then OK); remembered on this TV.
+  var autoReturn = true;
+  try { autoReturn = window.localStorage.getItem('tvhome.autoReturn') !== 'off'; } catch (e) {}
+  function setAutoReturn(on) {
+    autoReturn = on;
+    try { window.localStorage.setItem('tvhome.autoReturn', on ? 'on' : 'off'); } catch (e) {}
+  }
 
   function toArray(list) {
     var a = [];
@@ -123,7 +132,7 @@
   }
 
   function tryLaunch(key, ids, i, errors) {
-    get('/launch?id=' + encodeURIComponent(ids[i]), 8000, function (err, r) {
+    get('/launch?id=' + encodeURIComponent(ids[i]) + (autoReturn ? '' : '&watch=0'), 8000, function (err, r) {
       lastLaunch.unshift(ids[i] + ' -> ' + (err ? 'no answer: ' + err.message :
         (r.ok ? 'ok via ' + (r.method || 'launch') : r.error)));
       if (lastLaunch.length > 6) lastLaunch.length = 6;
@@ -135,12 +144,19 @@
   }
 
   function localOpen(key, storeId) {
-    toast('Opening ' + NAMES[key] + ' (on-TV test)...', 20000);
-    get('/local-launch?id=' + storeId, 25000, function (err, r) {
+    toast('Opening ' + NAMES[key] + '...', 20000);
+    var watchIds = [];
+    if (autoReturn) {
+      for (var w = 0; w < (appIds[key] || []).length; w++) {
+        if (!NOT_REAL.test(appIds[key][w])) watchIds.push(appIds[key][w]);
+      }
+    }
+    var watch = watchIds.join(',');
+    get('/local-launch?id=' + storeId + '&watch=' + encodeURIComponent(watch), 25000, function (err, r) {
       var line = err ? 'no answer: ' + err.message : (r.results || []).join('  /  ');
       lastLaunch.unshift(NAMES[key] + ' local -> ' + line);
       if (lastLaunch.length > 6) lastLaunch.length = 6;
-      if (!err && r.ok) return toast('Sent via ' + r.method + '. If YouTube did not open, press Up for details.', 8000);
+      if (!err && r.ok) return toast('Opening ' + NAMES[key], 4000);
       toast('On-TV test failed: ' + line, 20000);
     });
   }
@@ -157,7 +173,15 @@
   }
 
   function showDiag() {
-    var out = ['DIAGNOSTICS (press any key to close)', '',
+    get('/ping', 2000, function (e, p) {
+      if (!e && p && p.log) helperLog = p.log;
+      renderDiag();
+    });
+  }
+
+  function renderDiag() {
+    var out = ['DIAGNOSTICS   OK: turn auto-return ' + (autoReturn ? 'OFF' : 'ON') + '   any other key: close', '',
+      'Auto-return to this screen after Back: ' + (autoReturn ? 'ON' : 'OFF'), '',
       'Page ' + VERSION + ', helper ' + helperVersion + ' on ' + SERVICE, '',
       'Matched:', '  youtube: ' + (appIds.youtube || []).join(', '),
       '  hulu: ' + (appIds.hulu || []).join(', '),
@@ -165,6 +189,9 @@
       'Last launches:'];
     for (var i = 0; i < lastLaunch.length; i++) out.push('  ' + lastLaunch[i]);
     if (!lastLaunch.length) out.push('  (none yet)');
+    out.push('', 'Helper log:');
+    for (var g = 0; g < helperLog.length; g++) out.push('  ' + helperLog[g]);
+    if (!helperLog.length) out.push('  (empty)');
     out.push('', 'Apps on this TV (' + allApps.length + '):');
     for (var j = 0; j < allApps.length; j++) {
       var a = allApps[j];
@@ -219,6 +246,13 @@
 
   document.addEventListener('keydown', function (e) {
     if (diagOpen) {
+      if (e.keyCode === KEY.ENTER) {
+        setAutoReturn(!autoReturn);
+        toast('Auto-return ' + (autoReturn ? 'on' : 'off'), 3000);
+        renderDiag();
+        e.preventDefault();
+        return;
+      }
       diagOpen = false;
       document.getElementById('diag').className = '';
       e.preventDefault();

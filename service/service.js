@@ -3,9 +3,9 @@
 // and Node built-in modules only.
 //
 // Listens on 127.0.0.1 only (port 8100 + minor version), so nothing else on the network can reach it.
-//   GET /ping              -> {ok, tizen}
+//   GET /ping              -> {ok, tizen, version, log}
 //   GET /apps              -> {apps: [{id, name, icon}]}
-//   GET /launch?id=APP_ID  -> {ok, error}
+//   GET /launch?id=APP_ID  -> {ok, error}; then watches the app and brings TizenBrew back when it closes
 //   GET /icon?path=PATH    -> an app icon file from the TV
 //   GET /local-launch?id=APP -> TEST: open a store app through the TV's own remote-control
 //                             service on 127.0.0.1 (no Home Assistant). Returns each method's result.
@@ -19,8 +19,8 @@ var fs = require('fs');
 
 // Each version listens on its own port (8100 + minor version) so an older copy that TizenBrew
 // keeps running can never answer for a newer page.
-var VERSION = '1.8.0';
-var PORT = 8108;
+var VERSION = '1.9.0';
+var PORT = 8109;
 
 // Home Assistant webhook. Local-network only in Home Assistant; the TV may reach
 // Home Assistant on TCP 80 only (UniFi policy "Aviv TV to HA webhooks").
@@ -60,7 +60,101 @@ function listApps(res) {
   }
 }
 
-function launch(res, id) {
+
+// ---------- bring the launcher back when an opened app closes ----------
+// Pressing Back on an app's top screen closes it and Samsung shows its own home bar. While an app
+// opened from the launcher is running, this checks once a second whether it is still running; when
+// it has closed, TizenBrew (which still holds the launcher page) is brought to the front again.
+// Pressing Home inside an app does not close it, so Home still reaches Samsung's own screen.
+var log = [];
+function note(text) {
+  var d = new Date();
+  log.unshift(d.toTimeString().slice(0, 8) + ' ' + text);
+  if (log.length > 12) log.length = 12;
+}
+
+var tizenBrewId = null;
+function findTizenBrewId(cb) {
+  if (tizenBrewId) return cb(tizenBrewId);
+  try {
+    var pkg = tizen.application.getCurrentApplication().appInfo.packageId;
+    tizen.application.getAppsInfo(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].packageId === pkg && list[i].show) { tizenBrewId = list[i].id; break; }
+      }
+      if (!tizenBrewId) tizenBrewId = pkg + '.TizenBrewStandalone';
+      cb(tizenBrewId);
+    }, function () { cb(pkg + '.TizenBrewStandalone'); });
+  } catch (e) {
+    cb('xvvl3S1bvH.TizenBrewStandalone');
+  }
+}
+
+function comeBack() {
+  findTizenBrewId(function (id) {
+    note('app closed, bringing the launcher back (' + id + ')');
+    try {
+      var ctl = new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/default', null, null, null, []);
+      tizen.application.launchAppControl(ctl, id, null, function () {
+        try { tizen.application.launch(id); } catch (e) { note('come back failed: ' + e.message); }
+      });
+    } catch (e) {
+      try { tizen.application.launch(id); } catch (e2) { note('come back failed: ' + e2.message); }
+    }
+  });
+}
+
+var SYSTEM_APP = /^(org\.tizen\.|com\.samsung\.|samsung\.)/;
+var watch = null;
+function stopWatch() {
+  if (watch) clearInterval(watch.timer);
+  watch = null;
+}
+function watchApp(ids, label) {
+  if (!hasTizen()) return;
+  stopWatch();
+  var w = { ids: ids, seen: false, gone: 0, ticks: 0, before: null };
+  watch = w;
+  note('watching ' + label);
+  w.timer = setInterval(function () {
+    w.ticks++;
+    try {
+      tizen.application.getAppsContext(function (ctx) {
+        if (watch !== w) return;
+        var running = false, now = [];
+        for (var i = 0; i < ctx.length; i++) {
+          now.push(ctx[i].appId);
+          if (w.ids.indexOf(ctx[i].appId) !== -1) running = true;
+        }
+        if (!w.before) w.before = now;
+        if (running) {
+          w.seen = true;
+          w.gone = 0;
+        } else if (w.seen && ++w.gone >= 2) {
+          stopWatch();
+          // If another app was opened meanwhile (from Samsung's own Home bar), leave it alone.
+          var other = null;
+          for (var j = 0; j < now.length; j++) {
+            if (w.before.indexOf(now[j]) === -1 && !SYSTEM_APP.test(now[j])) { other = now[j]; break; }
+          }
+          if (other) note(label + ' closed, but ' + other + ' is open now; staying out of the way');
+          else comeBack();
+        } else if (!w.seen && w.ticks > 30) {
+          note(label + ' never showed as running; stopped watching');
+          stopWatch();
+        }
+      }, function (e) {
+        note('cannot read running apps: ' + e.message);
+        stopWatch();
+      });
+    } catch (e) {
+      note('cannot read running apps: ' + String(e.message || e));
+      stopWatch();
+    }
+  }, 1000);
+}
+
+function launch(res, id, doWatch) {
   if (!hasTizen()) return json(res, 200, { ok: false, error: 'no tizen object in the service' });
   if (!/^[A-Za-z0-9._-]{1,128}$/.test(id)) return json(res, 400, { ok: false, error: 'bad app id' });
   // Method 1: plain launch. Method 2 (if 1 fails): app control with the default operation,
@@ -69,6 +163,7 @@ function launch(res, id) {
     try {
       var ctl = new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/default', null, null, null, []);
       tizen.application.launchAppControl(ctl, id, function () {
+        if (doWatch) watchApp([id], id);
         json(res, 200, { ok: true, method: 'appcontrol' });
       }, function (e) {
         json(res, 200, { ok: false, error: 'launch: ' + firstError + '; appcontrol: ' + e.name + ': ' + e.message });
@@ -79,6 +174,7 @@ function launch(res, id) {
   }
   try {
     tizen.application.launch(id, function () {
+      if (doWatch) watchApp([id], id);
       json(res, 200, { ok: true, method: 'launch' });
     }, function (e) {
       viaAppControl(e.name + ': ' + e.message);
@@ -218,7 +314,7 @@ function wsLaunch(port, secure, appId, cb) {
   });
 }
 
-function localLaunch(res, appId) {
+function localLaunch(res, appId, watchIds) {
   if (!/^[0-9A-Za-z._-]{1,64}$/.test(appId)) return json(res, 400, { ok: false, error: 'bad app id' });
   var results = [];
   var methods = [
@@ -230,7 +326,10 @@ function localLaunch(res, appId) {
     if (i >= methods.length) return json(res, 200, { ok: false, results: results });
     methods[i][1](function (err) {
       results.push(methods[i][0] + ': ' + (err || 'sent'));
-      if (!err) return json(res, 200, { ok: true, method: methods[i][0], results: results });
+      if (!err) {
+        if (watchIds.length) watchApp(watchIds, 'store app ' + appId);
+        return json(res, 200, { ok: true, method: methods[i][0], results: results });
+      }
       next(i + 1);
     });
   })(0);
@@ -239,12 +338,15 @@ function localLaunch(res, appId) {
 var server = http.createServer(function (req, res) {
   var q = url.parse(req.url, true);
   try {
-    if (q.pathname === '/ping') return json(res, 200, { ok: true, tizen: hasTizen(), version: VERSION });
+    if (q.pathname === '/ping') return json(res, 200, { ok: true, tizen: hasTizen(), version: VERSION, log: log });
     if (q.pathname === '/apps') return listApps(res);
-    if (q.pathname === '/launch') return launch(res, String(q.query.id || ''));
+    if (q.pathname === '/launch') return launch(res, String(q.query.id || ''), q.query.watch !== '0');
     if (q.pathname === '/icon') return icon(res, q.query.path);
     if (q.pathname === '/ha') return homeAssistant(res, String(q.query.action || ''));
-    if (q.pathname === '/local-launch') return localLaunch(res, String(q.query.id || ''));
+    if (q.pathname === '/local-launch') {
+      var w = String(q.query.watch || '').split(',').filter(function (x) { return /^[A-Za-z0-9._-]{1,128}$/.test(x); });
+      return localLaunch(res, String(q.query.id || ''), w);
+    }
     json(res, 404, { error: 'no route' });
   } catch (e) {
     json(res, 500, { error: String(e.message || e) });
