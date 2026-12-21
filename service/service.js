@@ -7,15 +7,20 @@
 //   GET /apps              -> {apps: [{id, name, icon}]}
 //   GET /launch?id=APP_ID  -> {ok, error}
 //   GET /icon?path=PATH    -> an app icon file from the TV
+//   GET /local-launch?id=APP -> TEST: open a store app through the TV's own remote-control
+//                             service on 127.0.0.1 (no Home Assistant). Returns each method's result.
 //   GET /ha?action=NAME    -> asks Home Assistant to do NAME (hdmi1, hdmi2, tv, settings, power, youtube)
 var http = require('http');
+var net = require('net');
+var tls = require('tls');
+var crypto = require('crypto');
 var url = require('url');
 var fs = require('fs');
 
 // Each version listens on its own port (8100 + minor version) so an older copy that TizenBrew
 // keeps running can never answer for a newer page.
-var VERSION = '1.7.0';
-var PORT = 8107;
+var VERSION = '1.8.0';
+var PORT = 8108;
 
 // Home Assistant webhook. Local-network only in Home Assistant; the TV may reach
 // Home Assistant on TCP 80 only (UniFi policy "Aviv TV to HA webhooks").
@@ -127,6 +132,110 @@ function homeAssistant(res, action) {
   req.end(body);
 }
 
+
+// ---------- local remote-control service (TEST) ----------
+// Samsung TVs run a remote-control service (ports 8001 / 8002) that phone remotes use. It opens
+// store apps such as YouTube's Cobalt build, which ignore tizen.application.launch on 2017 TVs.
+// Here the helper talks to it from inside the TV, so no Home Assistant is needed.
+var RC_NAME = new Buffer('TV Home').toString('base64');
+
+function restLaunch(appId, cb) {
+  var req = http.request({ host: '127.0.0.1', port: 8001, method: 'POST',
+    path: '/api/v2/applications/' + appId }, function (r) {
+    var body = '';
+    r.on('data', function (c) { body += c; });
+    r.on('end', function () {
+      cb(r.statusCode >= 200 && r.statusCode < 300 ? null : 'HTTP ' + r.statusCode + ' ' + body.slice(0, 80));
+    });
+  });
+  req.setTimeout(4000, function () { req.abort(); });
+  req.on('error', function (e) { cb(e.message); });
+  req.end();
+}
+
+function wsFrame(text) {
+  // Client-to-server text frame (masked), single fragment.
+  var payload = new Buffer(text, 'utf8');
+  var len = payload.length;
+  var head;
+  if (len < 126) {
+    head = new Buffer(2);
+    head[1] = 0x80 | len;
+  } else {
+    head = new Buffer(4);
+    head[1] = 0x80 | 126;
+    head.writeUInt16BE(len, 2);
+  }
+  head[0] = 0x81;
+  var mask = crypto.randomBytes(4);
+  var masked = new Buffer(len);
+  for (var i = 0; i < len; i++) masked[i] = payload[i] ^ mask[i % 4];
+  return Buffer.concat([head, mask, masked]);
+}
+
+function wsLaunch(port, secure, appId, cb) {
+  var done = false;
+  function finish(err) {
+    if (done) return;
+    done = true;
+    try { sock.destroy(); } catch (e) { /* closed */ }
+    cb(err);
+  }
+  var opts = { host: '127.0.0.1', port: port };
+  var sock = secure ? tls.connect({ host: '127.0.0.1', port: port, rejectUnauthorized: false })
+                    : net.connect(opts);
+  var key = crypto.randomBytes(16).toString('base64');
+  var buf = new Buffer(0);
+  var upgraded = false;
+  sock.setTimeout(8000, function () { finish('timeout (no reply; the TV may be waiting for Allow)'); });
+  sock.on('error', function (e) { finish(e.message); });
+  sock.on(secure ? 'secureConnect' : 'connect', function () {
+    sock.write('GET /api/v2/channels/samsung.remote.control?name=' + RC_NAME + ' HTTP/1.1\r\n' +
+      'Host: 127.0.0.1:' + port + '\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' +
+      'Sec-WebSocket-Key: ' + key + '\r\nSec-WebSocket-Version: 13\r\n\r\n');
+  });
+  sock.on('data', function (chunk) {
+    buf = Buffer.concat([buf, chunk]);
+    if (!upgraded) {
+      var end = buf.toString('binary').indexOf('\r\n\r\n');
+      if (end < 0) return;
+      var head = buf.slice(0, end).toString();
+      if (!/^HTTP\/1\.1 101/.test(head)) return finish('handshake refused: ' + head.split('\r\n')[0]);
+      upgraded = true;
+      buf = buf.slice(end + 4);
+    }
+    var text = buf.toString('utf8');
+    if (text.indexOf('ms.channel.connect') !== -1) {
+      sock.write(wsFrame(JSON.stringify({ method: 'ms.channel.emit', params: {
+        event: 'ed.apps.launch', to: 'host',
+        data: { appId: appId, action_type: 'DEEP_LINK' } } })));
+      setTimeout(function () { finish(null); }, 1500);
+    } else if (text.indexOf('ms.channel.unauthorized') !== -1) {
+      finish('unauthorized (TV denied this connection)');
+    } else if (text.indexOf('notack') !== -1) {
+      finish('notack (TV refused the connection)');
+    }
+  });
+}
+
+function localLaunch(res, appId) {
+  if (!/^[0-9A-Za-z._-]{1,64}$/.test(appId)) return json(res, 400, { ok: false, error: 'bad app id' });
+  var results = [];
+  var methods = [
+    ['rest:8001', function (cb) { restLaunch(appId, cb); }],
+    ['ws:8001', function (cb) { wsLaunch(8001, false, appId, cb); }],
+    ['wss:8002', function (cb) { wsLaunch(8002, true, appId, cb); }]
+  ];
+  (function next(i) {
+    if (i >= methods.length) return json(res, 200, { ok: false, results: results });
+    methods[i][1](function (err) {
+      results.push(methods[i][0] + ': ' + (err || 'sent'));
+      if (!err) return json(res, 200, { ok: true, method: methods[i][0], results: results });
+      next(i + 1);
+    });
+  })(0);
+}
+
 var server = http.createServer(function (req, res) {
   var q = url.parse(req.url, true);
   try {
@@ -135,6 +244,7 @@ var server = http.createServer(function (req, res) {
     if (q.pathname === '/launch') return launch(res, String(q.query.id || ''));
     if (q.pathname === '/icon') return icon(res, q.query.path);
     if (q.pathname === '/ha') return homeAssistant(res, String(q.query.action || ''));
+    if (q.pathname === '/local-launch') return localLaunch(res, String(q.query.id || ''));
     json(res, 404, { error: 'no route' });
   } catch (e) {
     json(res, 500, { error: String(e.message || e) });

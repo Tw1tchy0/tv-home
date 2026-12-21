@@ -3,8 +3,8 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.7.0';
-  var SERVICE = 'http://127.0.0.1:8107';   // must match service/service.js PORT
+  var VERSION = '1.8.0';
+  var SERVICE = 'http://127.0.0.1:8108';   // must match service/service.js PORT
   // Official store icon (Samsung's app store image server). Cropped to the play button in CSS.
   var STORE_ICON = {
     youtube: 'https://d1oxlq5h9kq8q5.cloudfront.net/tvstore/contents/111299001912/icon_198x198_20170921013733000.png'
@@ -17,7 +17,8 @@
   var NAMES = { youtube: 'YouTube', hulu: 'Hulu', spotify: 'Spotify' };
   // Apps the TV accepts a launch for but never brings to the front (YouTube's Cobalt build on
   // 2017 TVs). These open through Home Assistant's Samsung integration instead.
-  var VIA_HA = { youtube: 'youtube' };
+  // TEST build: YouTube opens through the TV's own remote-control service, no Home Assistant.
+  var VIA_LOCAL = { youtube: '111299001912' };
 
   var NOT_REAL = /(^org\.tizen\.)|cobalt-launcher|launcher$/i;
 
@@ -115,7 +116,7 @@
   function openApp(key) {
     var ids = appIds[key] || [];
     if (!serviceUp) return toast('Still starting, try again in a moment');
-    if (VIA_HA[key]) return homeAssistant(VIA_HA[key], 'Opening ' + NAMES[key]);
+    if (VIA_LOCAL[key]) return localOpen(key, VIA_LOCAL[key]);
     if (!ids.length) return toast(NAMES[key] + ' is not installed');
     toast('Opening ' + NAMES[key] + ' (' + ids[0] + ')', 6000);
     tryLaunch(key, ids, 0, []);
@@ -130,6 +131,17 @@
       errors.push(ids[i] + ': ' + (err ? err.message : (r.error || 'failed')));
       if (i + 1 < ids.length) return tryLaunch(key, ids, i + 1, errors);
       toast('Could not open ' + NAMES[key] + '. Tried ' + errors.join('  /  '), 15000);
+    });
+  }
+
+  function localOpen(key, storeId) {
+    toast('Opening ' + NAMES[key] + ' (on-TV test)...', 20000);
+    get('/local-launch?id=' + storeId, 25000, function (err, r) {
+      var line = err ? 'no answer: ' + err.message : (r.results || []).join('  /  ');
+      lastLaunch.unshift(NAMES[key] + ' local -> ' + line);
+      if (lastLaunch.length > 6) lastLaunch.length = 6;
+      if (!err && r.ok) return toast('Sent via ' + r.method + '. If YouTube did not open, press Up for details.', 8000);
+      toast('On-TV test failed: ' + line, 20000);
     });
   }
 
@@ -263,7 +275,7 @@
         if (real.indexOf(known[k]) === -1) real.push(known[k]);
       }
       appIds[key] = real.concat(helpers);
-      if (found[0].icon && rank(found[0]) === 0 && !VIA_HA[key]) {
+      if (found[0].icon && rank(found[0]) === 0 && !VIA_LOCAL[key]) {
         iconEl.style.backgroundImage = 'url("' + SERVICE + '/icon?path=' +
           encodeURIComponent(found[0].icon) + '")';
       } else {
