@@ -3,12 +3,18 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.10.0';
-  var SERVICE = 'http://127.0.0.1:8110';   // must match service/service.js PORT
-  // Official store icon (Samsung's app store image server). Cropped to the play button in CSS.
+  var VERSION = '1.11.0';
+  var SERVICE = 'http://127.0.0.1:8111';   // must match service/service.js PORT
+  // Tile logos. YouTube: Samsung's store icon, cropped to the play button in CSS.
+  // Hulu and Spotify: transparent logos from the selfh.st icon set (CC BY 4.0), pinned to one
+  // commit and served by jsDelivr, the same CDN TizenBrew loads this module from.
+  var LOGOS = 'https://cdn.jsdelivr.net/gh/selfhst/icons@b50102c/png/';
   var STORE_ICON = {
-    youtube: 'https://d1oxlq5h9kq8q5.cloudfront.net/tvstore/contents/111299001912/icon_198x198_20170921013733000.png'
+    youtube: 'https://d1oxlq5h9kq8q5.cloudfront.net/tvstore/contents/111299001912/icon_198x198_20170921013733000.png',
+    hulu: LOGOS + 'hulu.png',
+    spotify: LOGOS + 'spotify.png'
   };
+  var ICON_CLASS = { youtube: 'ytframe', hulu: 'logo-hulu', spotify: 'logo-spotify' };
   var KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, EXIT: 10182, INFO: 457 };
 
   // System helper entries that share an app's name but are not the app itself.
@@ -291,7 +297,7 @@
       }
       found.sort(function (a, b) { return rank(a) - rank(b); });
       var iconEl = tiles[t].querySelector('.icon');
-      if (STORE_ICON[key]) storeIcon(tiles[t], iconEl, STORE_ICON[key]);
+      if (STORE_ICON[key]) storeIcon(tiles[t], iconEl, STORE_ICON[key], ICON_CLASS[key]);
       if (!found.length) {
         appIds[key] = (KNOWN[key] || []).slice(0);
         tiles[t].className += appIds[key].length ? ' noicon' : ' missing noicon';
@@ -309,7 +315,10 @@
         if (real.indexOf(known[k]) === -1) real.push(known[k]);
       }
       appIds[key] = real.concat(helpers);
-      if (found[0].icon && rank(found[0]) === 0 && !VIA_LOCAL[key]) {
+      if (STORE_ICON[key]) {
+        // logo comes from storeIcon(); until it loads the tile shows its name
+        if (!iconEl.style.backgroundImage) tiles[t].className += ' noicon';
+      } else if (found[0].icon && rank(found[0]) === 0 && !VIA_LOCAL[key]) {
         iconEl.style.backgroundImage = 'url("' + SERVICE + '/icon?path=' +
           encodeURIComponent(found[0].icon) + '")';
       } else {
@@ -318,10 +327,10 @@
     }
   }
 
-  function storeIcon(tile, iconEl, src) {
+  function storeIcon(tile, iconEl, src, cls) {
     var img = new Image();
     img.onload = function () {
-      iconEl.className += ' ytframe';
+      if (cls) iconEl.className += ' ' + cls;
       iconEl.style.backgroundImage = 'url("' + src + '")';
       tile.className = tile.className.replace(/\s*\b(noicon|missing)\b/g, '');
     };

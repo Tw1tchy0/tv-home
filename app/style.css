@@ -209,3 +209,20 @@ html, body {
   color: #D8DEEA;
   white-space: pre-wrap;
 }
+
+/* Hulu: wide wordmark (512x170 in a 512px square file); Spotify: round symbol. */
+.app .icon.logo-hulu {
+  top: 56px;
+  width: 230px;
+  height: 140px;
+  margin-left: -115px;
+  border-radius: 0;
+  background-size: 230px 230px;
+}
+.app .icon.logo-spotify {
+  top: 54px;
+  width: 140px;
+  height: 140px;
+  margin-left: -70px;
+  border-radius: 0;
+}
