@@ -19,7 +19,7 @@ run as a [TizenBrew](https://github.com/reisxd/TizenBrew) app module.
 | Part | File | Runs where |
 |---|---|---|
 | Page | `app/index.html`, `app/style.css`, `app/home.js` | TizenBrew's browser on the TV (ES5, Chromium ~47) |
-| Helper | `service/service.js` | TizenBrew's Node sandbox on the TV, `127.0.0.1:8111` only (port is 8100 + minor version) |
+| Helper | `service/service.js` | TizenBrew's Node sandbox on the TV, `127.0.0.1:8112` only (port is 8100 + minor version) |
 | Webhook | `homeassistant/automation.yaml` | Home Assistant (10.0.30.50) |
 
 The page asks the helper to list apps and open them (`tizen.application`, which only the
@@ -38,7 +38,8 @@ sends the matching key to the TV with the Samsung Smart TV integration.
 ## Getting back to Samsung's home screen
 
 - Inside any app: press **Home** on the remote.
-- On this screen: the **Brew** tile goes back to TizenBrew; from there press Home.
+- On this screen: the **TizenBrew** tile opens TizenBrew's menu (autolaunch is paused for
+  20 seconds so it does not jump straight back here); from there press Home.
 - At power-on: hold **Up** while TizenBrew starts to skip the autolaunch for that start.
 - To stop auto-return only: Up for diagnostics, then OK.
 

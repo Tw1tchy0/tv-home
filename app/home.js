@@ -3,8 +3,8 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.11.0';
-  var SERVICE = 'http://127.0.0.1:8111';   // must match service/service.js PORT
+  var VERSION = '1.12.0';
+  var SERVICE = 'http://127.0.0.1:8112';   // must match service/service.js PORT
   // Tile logos. YouTube: Samsung's store icon, cropped to the play button in CSS.
   // Hulu and Spotify: transparent logos from the selfh.st icon set (CC BY 4.0), pinned to one
   // commit and served by jsDelivr, the same CDN TizenBrew loads this module from.
@@ -168,6 +168,14 @@
   }
 
   function backToTizenBrew() {
+    // Ask the helper to pause TizenBrew's autolaunch first, or its menu would open Home again.
+    get('/pause-autolaunch', 3000, function (err, r) {
+      if (err || !r.ok) toast('Tip: press Up a few times as TizenBrew opens', 5000);
+      goBackToTizenBrew();
+    });
+  }
+
+  function goBackToTizenBrew() {
     if (window.history.length > 1) {
       window.history.back();
       setTimeout(function () {

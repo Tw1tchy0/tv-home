@@ -19,8 +19,8 @@ var fs = require('fs');
 
 // Each version listens on its own port (8100 + minor version) so an older copy that TizenBrew
 // keeps running can never answer for a newer page.
-var VERSION = '1.11.0';
-var PORT = 8111;
+var VERSION = '1.12.0';
+var PORT = 8112;
 
 // Home Assistant webhook. Local-network only in Home Assistant; the TV may reach
 // Home Assistant on TCP 80 only (UniFi policy "Aviv TV to HA webhooks").
@@ -153,6 +153,65 @@ function watchApp(ids, label) {
     }
   }, 1000);
 }
+
+// ---------- "TizenBrew" tile: open TizenBrew's menu without it autolaunching Home again ----------
+// TizenBrew reads its autolaunch setting from this file every time its menu connects. For the
+// TizenBrew tile the setting is cleared for a short while, then put back exactly as it was.
+// A copy is kept in a second file so a power cut in that window cannot lose the setting.
+var TB_CONFIG = '/home/owner/share/tizenbrewConfig.json';
+var TB_SAVED = '/home/owner/share/tvhome-autolaunch.json';
+var restoreTimer = null;
+
+function readJson(path) {
+  try { return JSON.parse(fs.readFileSync(path, 'utf8')); } catch (e) { return null; }
+}
+function writeTbConfig(cfg) {
+  fs.writeFileSync(TB_CONFIG, JSON.stringify(cfg, null, 4));
+}
+
+function restoreAutolaunch(why) {
+  if (restoreTimer) { clearTimeout(restoreTimer); restoreTimer = null; }
+  var saved = readJson(TB_SAVED);
+  if (!saved || !saved.module) return;
+  var cfg = readJson(TB_CONFIG);
+  try { fs.unlinkSync(TB_SAVED); } catch (e) {}
+  if (!cfg) return;
+  // Only put it back if nobody changed it meanwhile and that module is still installed.
+  if (cfg.autoLaunchModule) return note('autolaunch already set to ' + cfg.autoLaunchModule + '; left as is');
+  var still = false, mods = cfg.modules || [];
+  for (var i = 0; i < mods.length; i++) {
+    var m = String(mods[i]);
+    if (m === saved.module || m.indexOf(saved.module) !== -1 || saved.module.indexOf(m) !== -1) still = true;
+  }
+  if (!still) return note('autolaunch not restored: ' + saved.module + ' was removed');
+  cfg.autoLaunchModule = saved.module;
+  try {
+    writeTbConfig(cfg);
+    note('autolaunch restored (' + why + ')');
+  } catch (e) {
+    note('could not restore autolaunch: ' + e.message);
+  }
+}
+
+function pauseAutolaunch(res) {
+  var cfg = readJson(TB_CONFIG);
+  if (!cfg) return json(res, 200, { ok: false, error: 'TizenBrew settings not found' });
+  if (!cfg.autoLaunchModule) return json(res, 200, { ok: true, paused: false });
+  try {
+    fs.writeFileSync(TB_SAVED, JSON.stringify({ module: cfg.autoLaunchModule }));
+    cfg.autoLaunchModule = '';
+    writeTbConfig(cfg);
+  } catch (e) {
+    return json(res, 200, { ok: false, error: e.message });
+  }
+  note('autolaunch paused for the TizenBrew menu');
+  if (restoreTimer) clearTimeout(restoreTimer);
+  restoreTimer = setTimeout(function () { restoreAutolaunch('after 20 s'); }, 20000);
+  json(res, 200, { ok: true, paused: true });
+}
+
+// A power cut while paused leaves the setting cleared: put it back whenever this helper starts.
+restoreAutolaunch('helper start');
 
 function launch(res, id, doWatch) {
   if (!hasTizen()) return json(res, 200, { ok: false, error: 'no tizen object in the service' });
@@ -338,6 +397,7 @@ function localLaunch(res, appId, watchIds) {
 var server = http.createServer(function (req, res) {
   var q = url.parse(req.url, true);
   try {
+    if (q.pathname === '/pause-autolaunch') return pauseAutolaunch(res);
     if (q.pathname === '/ping') return json(res, 200, { ok: true, tizen: hasTizen(), version: VERSION, log: log });
     if (q.pathname === '/apps') return listApps(res);
     if (q.pathname === '/launch') return launch(res, String(q.query.id || ''), q.query.watch !== '0');
