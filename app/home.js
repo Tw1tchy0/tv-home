@@ -4,6 +4,11 @@
   'use strict';
 
   var SERVICE = 'http://127.0.0.1:8094';
+  var VERSION = '1.5.0';
+  // Official store icon (Samsung's app store image server). Cropped to the play button in CSS.
+  var STORE_ICON = {
+    youtube: 'https://d1oxlq5h9kq8q5.cloudfront.net/tvstore/contents/111299001912/icon_198x198_20170921013733000.png'
+  };
   var KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, EXIT: 10182, INFO: 457 };
 
   // System helper entries that share an app's name but are not the app itself.
@@ -238,6 +243,7 @@
       }
       found.sort(function (a, b) { return rank(a) - rank(b); });
       var iconEl = tiles[t].querySelector('.icon');
+      if (STORE_ICON[key]) storeIcon(tiles[t], iconEl, STORE_ICON[key]);
       if (!found.length) {
         appIds[key] = (KNOWN[key] || []).slice(0);
         tiles[t].className += appIds[key].length ? ' noicon' : ' missing noicon';
@@ -264,6 +270,16 @@
     }
   }
 
+  function storeIcon(tile, iconEl, src) {
+    var img = new Image();
+    img.onload = function () {
+      iconEl.className += ' ytframe';
+      iconEl.style.backgroundImage = 'url("' + src + '")';
+      tile.className = tile.className.replace(/\s*\b(noicon|missing)\b/g, '');
+    };
+    img.src = src;   // on error the tile keeps its text label
+  }
+
   function start(tries) {
     get('/ping', 2000, function (err) {
       if (err) {
@@ -271,6 +287,11 @@
         return toast('Helper service did not start. Reopen Home from TizenBrew.', 8000);
       }
       serviceUp = true;
+      get('/ping', 2000, function (e2, p) {
+        if (!e2 && p && p.version !== VERSION) {
+          toast('Update installed. Restart the TV (hold power) to finish updating.', 15000);
+        }
+      });
       get('/apps', 8000, function (err2, r) {
         if (err2 || !r.apps) return toast('Could not read the app list', 5000);
         applyApps(r.apps);

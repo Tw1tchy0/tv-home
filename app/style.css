@@ -133,3 +133,16 @@ html, body {
   color: #D8D3CB;
   white-space: pre-wrap;
 }
+
+/* YouTube: Samsung's store icon is the full logo (button + wordmark) on white. Show only the
+   play button by framing that image: in the 198px source the button spans x 20-69, y 82-116;
+   scaled 2.5x to 495px and inset 2-3px so no white edge shows. */
+.app .icon.ytframe {
+  top: 82px;
+  width: 120px;
+  height: 82px;
+  margin-left: -60px;
+  border-radius: 20px;
+  background-size: 495px 495px;
+  background-position: -53px -208px;
+}

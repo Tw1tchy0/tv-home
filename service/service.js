@@ -13,6 +13,7 @@ var url = require('url');
 var fs = require('fs');
 
 var PORT = 8094;
+var VERSION = '1.5.0';
 
 // Home Assistant webhook. Local-network only in Home Assistant; the TV may reach
 // Home Assistant on TCP 80 only (UniFi policy "Aviv TV to HA webhooks").
@@ -127,7 +128,7 @@ function homeAssistant(res, action) {
 var server = http.createServer(function (req, res) {
   var q = url.parse(req.url, true);
   try {
-    if (q.pathname === '/ping') return json(res, 200, { ok: true, tizen: hasTizen() });
+    if (q.pathname === '/ping') return json(res, 200, { ok: true, tizen: hasTizen(), version: VERSION });
     if (q.pathname === '/apps') return listApps(res);
     if (q.pathname === '/launch') return launch(res, String(q.query.id || ''));
     if (q.pathname === '/icon') return icon(res, q.query.path);
