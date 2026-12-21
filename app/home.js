@@ -3,24 +3,25 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.12.0';
-  var SERVICE = 'http://127.0.0.1:8112';   // must match service/service.js PORT
+  var VERSION = '1.13.0';
+  var SERVICE = 'http://127.0.0.1:8113';   // must match service/service.js PORT
   // Tile logos. YouTube: Samsung's store icon, cropped to the play button in CSS.
   // Hulu and Spotify: transparent logos from the selfh.st icon set (CC BY 4.0), pinned to one
   // commit and served by jsDelivr, the same CDN TizenBrew loads this module from.
   var LOGOS = 'https://cdn.jsdelivr.net/gh/selfhst/icons@b50102c/png/';
   var STORE_ICON = {
     youtube: 'https://d1oxlq5h9kq8q5.cloudfront.net/tvstore/contents/111299001912/icon_198x198_20170921013733000.png',
+    netflix: LOGOS + 'netflix.png',
     hulu: LOGOS + 'hulu.png',
     spotify: LOGOS + 'spotify.png'
   };
-  var ICON_CLASS = { youtube: 'ytframe', hulu: 'logo-hulu', spotify: 'logo-spotify' };
+  var ICON_CLASS = { netflix: 'logo-netflix', youtube: 'ytframe', hulu: 'logo-hulu', spotify: 'logo-spotify' };
   var KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, EXIT: 10182, INFO: 457 };
 
   // System helper entries that share an app's name but are not the app itself.
   // Known IDs tried after the ones found in the TV's app list (Samsung store builds).
   var KNOWN = { youtube: ['9Ur5IzDKqV.TizenYouTube'] };
-  var NAMES = { youtube: 'YouTube', hulu: 'Hulu', spotify: 'Spotify' };
+  var NAMES = { netflix: 'Netflix', youtube: 'YouTube', hulu: 'Hulu', spotify: 'Spotify' };
   // Apps the TV accepts a launch for but never brings to the front (YouTube's Cobalt build on
   // 2017 TVs). These open through Home Assistant's Samsung integration instead.
   // YouTube opens through the TV's own remote-control service (no Home Assistant needed).
@@ -30,6 +31,7 @@
 
   // How to recognise each app in the TV's app list (by its display name).
   var MATCH = {
+    netflix: function (n) { return /^netflix/i.test(n); },
     youtube: function (n) { return /youtube/i.test(n) && !/(tv|kids|music|studio)/i.test(n); },
     hulu: function (n) { return /^hulu/i.test(n); },
     spotify: function (n) { return /spotify/i.test(n); }
@@ -197,7 +199,8 @@
     var out = ['DIAGNOSTICS   OK: turn auto-return ' + (autoReturn ? 'OFF' : 'ON') + '   any other key: close', '',
       'Auto-return to this screen after Back: ' + (autoReturn ? 'ON' : 'OFF'), '',
       'Page ' + VERSION + ', helper ' + helperVersion + ' on ' + SERVICE, '',
-      'Matched:', '  youtube: ' + (appIds.youtube || []).join(', '),
+      'Matched:', '  netflix: ' + (appIds.netflix || []).join(', '),
+      '  youtube: ' + (appIds.youtube || []).join(', '),
       '  hulu: ' + (appIds.hulu || []).join(', '),
       '  spotify: ' + (appIds.spotify || []).join(', '), '',
       'Last launches:'];

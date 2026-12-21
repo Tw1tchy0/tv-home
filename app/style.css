@@ -57,9 +57,9 @@ html, body {
 
 /* ---------- app row ---------- */
 .app {
-  width: 520px;
+  width: 410px;
   height: 310px;
-  margin: 0 26px;
+  margin: 0 18px;
   border-radius: 34px;
 }
 /* each app gets a soft tint in its own colour */
@@ -71,6 +71,14 @@ html, body {
 .app[data-app="spotify"] {
   background: -webkit-linear-gradient(315deg, rgba(36, 46, 62, 0.88) 0%, rgba(16, 24, 32, 0.91) 50%, rgba(18, 92, 66, 0.88) 100%);
   background: linear-gradient(135deg, rgba(36, 46, 62, 0.88) 0%, rgba(16, 24, 32, 0.91) 50%, rgba(18, 92, 66, 0.88) 100%);
+}
+.app[data-app="netflix"] {
+  background: -webkit-linear-gradient(45deg, rgba(120, 10, 16, 0.90) 0%, rgba(22, 18, 24, 0.92) 50%, rgba(40, 20, 28, 0.90) 100%);
+  background: linear-gradient(45deg, rgba(120, 10, 16, 0.90) 0%, rgba(22, 18, 24, 0.92) 50%, rgba(40, 20, 28, 0.90) 100%);
+}
+.app[data-app="netflix"].focus {
+  box-shadow: 0 0 40px rgba(229, 9, 20, 0.60), 0 0 12px rgba(255, 190, 190, 0.50),
+              inset 0 0 22px rgba(229, 60, 60, 0.18);
 }
 .app[data-app="youtube"].focus {
   box-shadow: -16px 16px 40px rgba(255, 40, 70, 0.55), 16px -12px 40px rgba(70, 120, 255, 0.65),
@@ -224,5 +232,14 @@ html, body {
   width: 140px;
   height: 140px;
   margin-left: -70px;
+  border-radius: 0;
+}
+
+/* Netflix: the red N symbol. */
+.app .icon.logo-netflix {
+  top: 50px;
+  width: 150px;
+  height: 150px;
+  margin-left: -75px;
   border-radius: 0;
 }

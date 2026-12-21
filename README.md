@@ -3,7 +3,7 @@
 A minimal black home screen for a 2017 Samsung TV (UN55MU800D, Tizen 3.0, firmware 1410.1),
 run as a [TizenBrew](https://github.com/reisxd/TizenBrew) app module.
 
-- Three app tiles: **YouTube, Hulu, Spotify** (opened through the TV's own app launcher).
+- Four app tiles: **Netflix, YouTube, Hulu, Spotify** (opened through the TV's own app launcher).
 - Control row: **HDMI 1, HDMI 2, TV, Settings, Power** (sent through Home Assistant, because
   the TV refuses remote key presses from its own apps).
 - Remote: arrows to move, OK to open. Back does nothing on this screen. Power needs OK twice.
@@ -19,7 +19,7 @@ run as a [TizenBrew](https://github.com/reisxd/TizenBrew) app module.
 | Part | File | Runs where |
 |---|---|---|
 | Page | `app/index.html`, `app/style.css`, `app/home.js` | TizenBrew's browser on the TV (ES5, Chromium ~47) |
-| Helper | `service/service.js` | TizenBrew's Node sandbox on the TV, `127.0.0.1:8112` only (port is 8100 + minor version) |
+| Helper | `service/service.js` | TizenBrew's Node sandbox on the TV, `127.0.0.1:8113` only (port is 8100 + minor version) |
 | Webhook | `homeassistant/automation.yaml` | Home Assistant (10.0.30.50) |
 
 The page asks the helper to list apps and open them (`tizen.application`, which only the
@@ -49,6 +49,6 @@ Remove the module in TizenBrew, turn off autolaunch, delete the automation and t
 
 ## Credits
 
-Hulu and Spotify tile logos: [selfh.st icons](https://github.com/selfhst/icons) (CC BY 4.0),
+Netflix, Hulu and Spotify tile logos: [selfh.st icons](https://github.com/selfhst/icons) (CC BY 4.0),
 loaded at runtime from jsDelivr. YouTube tile icon: Samsung's TV app store image.
 All logos are trademarks of their owners.

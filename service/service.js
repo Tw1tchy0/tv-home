@@ -19,8 +19,8 @@ var fs = require('fs');
 
 // Each version listens on its own port (8100 + minor version) so an older copy that TizenBrew
 // keeps running can never answer for a newer page.
-var VERSION = '1.12.0';
-var PORT = 8112;
+var VERSION = '1.13.0';
+var PORT = 8113;
 
 // Home Assistant webhook. Local-network only in Home Assistant; the TV may reach
 // Home Assistant on TCP 80 only (UniFi policy "Aviv TV to HA webhooks").
